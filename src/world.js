@@ -1,7 +1,10 @@
+import { cityBlocks } from './facades'
+import { lighting, reflections } from './lighting'
+import { loadWorld } from './assets'
 import * as T from 'three'
 import { actor, disposeTree } from './actors'
 import { street } from './street'
-import { terrain, cityBlocks, unpack, canvas } from './terrain'
+import { terrain, unpack, canvas } from './terrain'
 import { landmark, bridgePoint, bridgeAngle } from './landmarks'
 const $ = (s) => document.querySelector(s),
   clamp = T.MathUtils.clamp
@@ -10,81 +13,22 @@ const starts = [
   [121, 252, -0.45],
   [345, 322, -0.82],
   [90, 605, -0.185],
-  [207, -5.5, -1.595],
+  [207, -7.9, -1.611],
   [-714, -285, 1.94],
 ]
-const palettes = [
-  [0x5377bc, 0xffbc8e, 0xff8251],
-  [0x151333, 0x68569a, 0xfd6899],
-  [0x739ddd, 0xffd4af, 0xfd9584],
-  [0x61a7ce, 0xffdb9c, 0xffab55],
-  [0x556981, 0xb4c4ce, 0xcdcbcb],
-  [0x202362, 0xbb83ad, 0xec647d],
-]
-function sky(scene, id, night, yaw) {
-  const [top, horizon, glow] = palettes[id]
-  const H = new T.Color(horizon),
-    sun = new T.Vector3(
-      Math.sin(yaw - 0.45),
-      night ? 0.42 : 0.22,
-      -Math.cos(yaw - 0.45),
-    ).normalize()
-  scene.fog = new T.FogExp2(H, id === 4 ? 0.0027 : 0.00158)
-  const dome = new T.Mesh(
-    new T.SphereGeometry(3100, 40, 24),
-    new T.ShaderMaterial({
-      uniforms: {
-        zenith: { value: new T.Color(top) },
-        horizon: { value: H },
-        glow: { value: new T.Color(glow) },
-        sun: { value: sun },
-      },
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader:
-        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 dir; uniform vec3 zenith,horizon,glow,sun;
-  float hash(vec2 p){return fract(sin(dot(p,vec2(33.13,51.68)))*3621.731);}
-  float noise(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
-  void main(){
-    vec3 d=normalize(dir);
-    float t=clamp(d.y,0.,1.),a=max(0.,dot(sun,d));
-    vec3 col=mix(horizon,zenith,pow(t,.55));
-    vec2 p=d.xz/(.12+t)*vec2(2.6,5.8);
-    float clouds=noise(p)*.55+noise(2.3*p)*.25+noise(4.6*p)*.14+noise(9.2*p)*.06;
-    col=mix(col,mix(horizon,glow,.4),smoothstep(.46,.78,clouds)*smoothstep(.015,.28,t)*.54);
-    col+=glow*pow(a,14.)*.35+vec3(1.,.72,.4)*pow(a,210.)*.56;
-    col=mix(col,vec3(1.,.95,.81),smoothstep(.99958,.9997,a));
-    gl_FragColor=vec4(col,1.);
-    #include <colorspace_fragment>
-  }`,
-    }),
-  )
-  scene.add(dome)
-  scene.add(
-    new T.HemisphereLight(
-      night ? 0xc7d1ff : 0xfff4eb,
-      0xa5a1ba,
-      night ? 1.1 : 1.7,
-    ),
-  )
-  const light = new T.DirectionalLight(
-    night ? 0xffbebf : 0xffdeab,
-    night ? 1.1 : 2.15,
-  )
-  light.position.set(-0.6, 1, 0.54)
-  scene.add(light)
-  return dome
-}
 let renderer
+export function prepare(id, onProgress) {
+  renderer ??= new T.WebGLRenderer({ canvas: $('#view'), antialias: true })
+  return loadWorld(renderer, id, onProgress)
+}
 export function createWalk(data, id, prefs, finish, audio) {
   const view = $('#view'),
     home = $('#location small').textContent
-  renderer ??= new T.WebGLRenderer({ canvas: view, antialias: true })
+  renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(69, 1, 0.07, 3900)
+    camera = new T.PerspectiveCamera(62, 1, 0.07, 3900)
   const night = id === 1 || id === 5
-  const dome = sky(scene, id, night, starts[id][2])
+  const sky = lighting(scene, id, night, starts[id][2])
   unpack(data, id)
   const land = terrain(data, id, night),
     streets = street(scene, data, id, land),
@@ -104,7 +48,9 @@ export function createWalk(data, id, prefs, finish, audio) {
     }),
   )
   shadow.rotation.x = -Math.PI / 2
+  streets.addShadows(shadow)
   scene.add(land.ground, hero, landmark(id), shadow)
+  const mirror = reflections(scene, camera, land, renderer, sky)
   let rain
   if (id === 4) {
     const a = []
@@ -162,6 +108,8 @@ export function createWalk(data, id, prefs, finish, audio) {
       },
       id,
       night,
+      x,
+      z,
     )
     scene.add(blocks)
     streets.build(x, z)
@@ -221,7 +169,10 @@ export function createWalk(data, id, prefs, finish, audio) {
     pitch = 0.005
     teleport(a, b)
   }
+  let slowFrames = 0,
+    renderScale = 1
   function resize() {
+    renderer.shadowMap.enabled = prefs.quality !== 'Low'
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
@@ -229,7 +180,7 @@ export function createWalk(data, id, prefs, finish, audio) {
         ? 0.65
         : prefs.quality === 'High'
           ? Math.min(2, devicePixelRatio)
-          : Math.min(1.2, devicePixelRatio),
+          : Math.min(1.25, devicePixelRatio) * renderScale,
     )
     renderer.setSize(innerWidth, innerHeight, false)
   }
@@ -313,7 +264,7 @@ export function createWalk(data, id, prefs, finish, audio) {
   function step(dt) {
     const f = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') + stick.y,
       r = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + stick.x
-    const speed = run || down('ShiftLeft', 'ShiftRight') ? 6.6 : 2.55,
+    const speed = run || down('ShiftLeft', 'ShiftRight') ? 4.6 : 1.82,
       mag = Math.hypot(f, r),
       delta = (dt * speed) / Math.max(1, mag)
     const sin = Math.sin(yaw),
@@ -325,7 +276,7 @@ export function createWalk(data, id, prefs, finish, audio) {
       if (!land.blocked(x, z + dz + Math.sign(dz) * 0.28)) z += dz
       refresh()
       const old = phase
-      phase += dt * (speed > 3 ? 13 : 8) * Math.min(1, mag)
+      phase += dt * (speed > 3 ? 10.56 : 7.38) * Math.min(1, mag)
       if (!jump && Math.floor(phase / Math.PI) !== Math.floor(old / Math.PI))
         audio.step()
     }
@@ -334,8 +285,11 @@ export function createWalk(data, id, prefs, finish, audio) {
     if (!jump) vy = 0
     hero.visible = !prefs.first || fly < 1
     hero.position.set(x, jump, z)
-    hero.rotation.y = -yaw - (mag > 0.1 ? Math.atan2(r, f) : 0)
-    hero.animate(t, phase, Math.min(1, mag) * (speed > 3 ? 1.25 : 0.84))
+    const nextYaw = -yaw - (mag > 0.1 ? Math.atan2(r, f) : 0)
+    const change = nextYaw - hero.rotation.y
+    hero.rotation.y +=
+      Math.atan2(Math.sin(change), Math.cos(change)) * (1 - Math.exp(-16 * dt))
+    hero.animate(dt, Math.min(1, mag) * speed)
     shadow.position.set(x, 0.026, z)
     streets.animate(t, dt, x, z)
     if (t - lastMap > 0.14) {
@@ -345,7 +299,7 @@ export function createWalk(data, id, prefs, finish, audio) {
       drawMap($('#map canvas'), false)
       lastMap = t
     }
-    let back = prefs.first ? 0 : 4.4
+    let back = prefs.first ? 0 : 4.75
     if (back) {
       for (let i = 0.2; i <= back; i += 0.25)
         if (land.blocked(x - sin * i, z + cos * i)) {
@@ -356,7 +310,7 @@ export function createWalk(data, id, prefs, finish, audio) {
     }
     const k = 1 - fly,
       cinema = 1 - Math.pow(1 - k, 2)
-    const h = prefs.first ? 1.64 : 1.6 + back * 0.19
+    const h = prefs.first ? 1.64 : 1.54 + back * 0.158
     const distance = back * Math.cos(pitch) + cinema * 66
     camera.position.set(
       x - sin * distance + cos * 50 * k * k,
@@ -366,11 +320,15 @@ export function createWalk(data, id, prefs, finish, audio) {
     camera.rotation.order = 'YXZ'
     camera.rotation.y = -yaw + 0.24 * k * k
     camera.rotation.x = pitch - (prefs.first ? 0 : 0.085) - cinema * 0.39
-    dome.position.copy(camera.position)
+    sky.move(camera, x, z)
     land.ground.material.userData.time.value = t
     if (rain) {
       rain.position.set(x, -((t * 12) % 9), z)
     }
+    mirror.draw(
+      prefs.quality !== 'Low' && [0, 1, 3, 4, 5].includes(id),
+      prefs.quality === 'Auto',
+    )
     renderer.render(scene, camera)
   }
   function loop(now) {
@@ -379,8 +337,17 @@ export function createWalk(data, id, prefs, finish, audio) {
       dt = Math.min(0.1, elapsed)
     prev = now
     if (paused) return
+    if (started && prefs.quality === 'Auto' && renderScale > 0.74) {
+      slowFrames =
+        elapsed > 0.045 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+      if (slowFrames > 28) {
+        renderScale *= 0.84
+        slowFrames = 0
+        resize()
+      }
+    }
     t += dt
-    fly = Math.min(1, fly + elapsed / 6)
+    fly = Math.min(1, fly + Math.min(elapsed, 0.6) / 6)
     if (fly >= 1 && !started) {
       started = true
       finish()
@@ -403,6 +370,8 @@ export function createWalk(data, id, prefs, finish, audio) {
     destroy() {
       cancelAnimationFrame(frame)
       controller.abort()
+      mirror.dispose()
+      sky.dispose()
       disposeTree(scene)
       renderer.renderLists.dispose()
     },

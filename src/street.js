@@ -2,123 +2,112 @@ import * as T from 'three'
 import { actor, disposeTree } from './actors'
 import { kit, bridgePoint } from './landmarks'
 import { random } from './terrain'
+import { models, placeInstances } from './assets'
 function car(id, n) {
-  const { box, model, build } = kit()
-  const bus = id === 4 && n % 3 === 0,
-    col = bus
-      ? 0xc53932
-      : [id === 0 ? 0xfcb82d : 0x944733, 0x264774, 0xf1eee5, 0x40364a][n % 4]
-  const l = bus ? 9 : 4.4
-  box(col, 0, 0.64, 0, 1.89, 0.8, l)
-  box(0x24303f, 0, 1.26, 0, 1.72, 0.58, l - 1.4)
-  box(col, 0, 1.58, 0, 1.76, 0.13, l - 1.35)
-  if (bus) {
-    box(col, 0, 2.08, 0, 1.9, 0.95, l)
-    box(0x202c46, 0, 2.95, 0, 1.8, 0.8, l - 0.4)
-    box(col, 0, 3.42, 0, 1.91, 0.16, l)
-  }
-  for (let s of [-1, 1]) {
-    box(col, s * 0.85, 1.25, 0, 0.08, 0.6, 0.12)
-    model('glow', 0xffe5a9, s * 0.63, 0.65, -l / 2, 0.39, 0.19, 0.13)
-    model('glow', 0xff5246, s * 0.63, 0.65, l / 2, 0.39, 0.19, 0.13)
-    for (let i of [-1, 1])
-      model(
-        'pole',
-        0x171921,
-        s * 0.89,
-        0.34,
-        i * (l * 0.5 - 0.87),
-        0.63,
-        0.24,
-        0.63,
-        new T.Quaternion().setFromAxisAngle(
-          new T.Vector3(0, 0, 1),
-          Math.PI / 2,
-        ),
-      )
-  }
-  return build()
+  const name =
+    id === 0 && n % 3 === 0
+      ? 'city-taxi1'
+      : id === 4 && n % 4 === 0
+        ? 'city-bus1'
+        : n % 2
+          ? 'suv1'
+          : 'hatchback1'
+  const container = new T.Group(),
+    body = models.get(name).scene.clone()
+  body.rotation.y = Math.PI
+  container.add(body)
+  return container
 }
 export function street(scene, data, id, land) {
   let current,
     agents = []
-  const people = Array.from({ length: 18 }, (_, i) => actor(i + 3, true))
-  const traffic = Array.from({ length: 12 }, (_, i) => car(id, i))
+  const people = Array.from({ length: 12 }, (_, i) => actor(i + 3, true))
+  const traffic = Array.from({ length: 8 }, (_, i) => car(id, i))
   scene.add(...people, ...traffic)
+  function addShadows(shadow) {
+    for (const ped of people) {
+      const contact = shadow.clone()
+      contact.position.y = 0.017
+      ped.add(contact)
+    }
+    for (const vehicle of traffic) {
+      const contact = shadow.clone()
+      contact.position.y = 0.016
+      contact.scale.set(2.3, 5, 1)
+      vehicle.add(contact)
+    }
+  }
   function build(x, z) {
     if (current) {
       scene.remove(current)
       disposeTree(current)
     }
-    const { box, model, rod, build } = kit()
+    const { box, rod, build } = kit()
     const segments = [],
       rnd = random(677 + id)
+    const placements = {},
+      transform = new T.Object3D()
     if (id === 4) {
       for (let a = 75; a < 320; a += 16)
         for (let s of [-1, 1]) {
-          const b = -23 + (a - 75) * 0.046 + s * 12
+          const b = -23 + (a - 75) * 0.046 + s * 13.35
           lamp(a, b)
           box(0x335c58, a + 8, 0.43, b, 16.15, 0.86, 0.32, -0.046)
           box(0xe7c185, a + 8, 0.9, b, 16.15, 0.064, 0.38, -0.046)
         }
     }
-    function tree(a, b, scale) {
-      model(
-        'pole',
-        0x685044,
-        a,
-        1.85 * scale,
-        b,
-        0.38 * scale,
-        3.7 * scale,
-        0.38 * scale,
-      )
-      const palm = id === 3 || id === 5
-      for (let k = 0; k < 6; k++) {
-        const theta = 1.0472 * k,
-          v = Math.cos(theta),
-          u = Math.sin(theta)
-        if (palm) {
-          rod(
-            0x488056,
-            [a, 3.5 * scale, b],
-            [a + v * 2.6 * scale, 4.5 * scale, b + u * 2.6 * scale],
-            0.31 * scale,
-          )
-          model(
-            'leaf',
-            k % 2 ? 0x488256 : 0x33794d,
-            a + v * 1.6 * scale,
-            4.1 * scale,
-            b + u * 1.6 * scale,
-            1.3 * scale,
-            1 * scale,
-            3.4 * scale,
-            Math.PI / 2 - theta,
-          )
-        } else {
-          const c =
-            id === 2 && rnd() < 0.35
-              ? 0xf29c9d
-              : [0x426944, 0x6c943c, 0x527c49, 0x84994a][k % 4]
-          model(
-            'leaf',
-            c,
-            a + v * scale,
-            (3.4 + rnd() * 1.7) * scale,
-            b + u * scale,
-            3.2 * scale,
-            3.7 * scale,
-            3.1 * scale,
-          )
-        }
-      }
+
+    function prop(name, x, z, angle = 0, scale = 1) {
+      transform.position.set(x, 0, z)
+      transform.rotation.set(0, angle, 0)
+      transform.scale.setScalar(scale)
+      transform.updateMatrix()
+      ;(placements[name] ??= []).push(transform.matrix.clone())
     }
-    function lamp(a, b) {
-      model('pole', 0x353444, a, 2.17, b, 0.121, 4.35, 0.121)
-      model('pole', 0x373341, a, 0.3, b, 0.28, 0.61, 0.28)
-      model('glow', 0xffdf9a, a, 4.56, b, 0.38, 0.55, 0.38)
-      model('pole', 0x282835, a, 4.87, b, 0.53, 0.12, 0.53)
+    function tree(a, b, scale) {
+      if (Math.hypot(a - x, b - z) < 5 || Math.hypot(a - x, b - z) > 175) return
+      const blossom = (id === 1 || id === 2) && rnd() < 0.32
+      prop(
+        blossom ? 'cherry-blossom-tree2' : 'plane-tree2',
+        a,
+        b,
+        rnd() * 6.28,
+        scale * (blossom ? 0.92 : 0.67),
+      )
+    }
+    function lamp(a, b, angle = 0) {
+      prop('city-street-lamp1', a, b, angle, 0.69)
+    }
+    // Waterfront railings and footpaths follow the sampled shoreline.
+    function promenade(x0, z0, x1, z1) {
+      const length = Math.hypot(x1 - x0, z1 - z0),
+        count = Math.ceil(length / 2)
+      for (let j = 0; j <= count; j++) {
+        const u = x0 + ((x1 - x0) * j) / count,
+          v = z0 + ((z1 - z0) * j) / count
+        box(0x404448, u, 0.49, v, 0.075, 1, 0.075)
+      }
+      for (let y of [0.19, 0.43, 0.66, 1])
+        rod(
+          y === 1 ? 0x83654b : 0x6a7178,
+          [x0, y, z0],
+          [x1, y, z1],
+          y === 1 ? 0.092 : 0.035,
+        )
+    }
+    if (id === 5) {
+      promenade(-696.6, -330, -752, -174)
+      segment(-703, -329, -755, -178, 3, false, true)
+      for (let k = 0; k < 6; k++)
+        prop('park-bench1', -704 - k * 9.16, -327 + k * 26, 1.22)
+    }
+    if (id === 3) {
+      promenade(78.5, 594, 114, 581.5)
+      promenade(114, 581.5, 133, 641)
+      segment(75, 598, 111, 586, 3, false, true)
+      prop('park-bench1', 83, 600, -0.32)
+      lamp(79, 596)
+      lamp(112, 584)
     }
     function segment(x0, z0, x1, z1, w, bridge, special = false) {
       const len = Math.hypot(x1 - x0, z1 - z0),
@@ -131,18 +120,33 @@ export function street(scene, data, id, land) {
       const [a, b] = at(center),
         dist = Math.hypot(a - x, b - z)
       if (dist > 230) return
-      if ((w >= 5 || special) && len > 22)
+      if (len > 22)
         segments.push({ len, ux, uz, at, w, dist, center, special, bridge })
-      if (w < 6 && !special) return
+      if ((w < 6 && !special) || (special && id !== 0)) return
       for (let t = 10; t < len - 3; t += 22) {
         if (Math.abs(t - center) > 205) continue
         const side = rnd() < 0.5 ? 1 : -1
         const p = at(t, (w / 2 + 1.13) * side)
         if (special) {
-          for (let s of [-1, 1]) lamp(...at(t, 2.85 * s))
+          lamp(...at(t, 2.83 * (t % 44 < 22 ? 1 : -1)), Math.atan2(ux, uz))
         } else if (!bridge && !land.blocked(...p)) {
-          if (rnd() < 0.48) lamp(...p)
-          else tree(...p, 0.8 + rnd() * 0.6)
+          const chance = rnd(),
+            angle = Math.atan2(ux, uz) + (side * Math.PI) / 2
+          if (chance < 0.35) lamp(...p, angle)
+          else if (chance < 0.47) prop('park-bench1', ...p, angle)
+          else if (chance < 0.54) prop('fire-hydrant1', ...p, angle)
+          else tree(...p, 0.8 + rnd() * 0.5)
+        }
+      }
+    }
+    if (id === 2) {
+      for (let i = 0; i < 9; i++) {
+        const a = 335 - i * 14,
+          b = 312 - i * 13.1
+        for (let s of [-1, 1]) {
+          if (i % 2 === 0)
+            prop('park-bench1', a + s * 6.8, b - s * 6.8, s > 0 ? -0.82 : 2.32)
+          else lamp(a + s * 6.8, b - s * 6.8)
         }
       }
     }
@@ -156,39 +160,50 @@ export function street(scene, data, id, land) {
     }
     for (const r of data.g)
       if (
-        Math.abs(r.x - x) < 190 &&
-        Math.abs(r.z - z) < 190 &&
+        Math.abs(r.x - x) < 155 &&
+        Math.abs(r.z - z) < 155 &&
         r.w > 6 &&
         r.d > 6
       ) {
-        for (let j = 0; j < Math.min(12, (r.w * r.d) / 55); j++) {
+        for (let j = 0; j < Math.min(5, (r.w * r.d) / 110); j++) {
           const a = r.x + r.w * (rnd() - 0.5),
             b = r.z + r.d * (rnd() - 0.5)
           if (!land.blocked(a, b)) tree(a, b, 0.95 + 0.6 * rnd())
         }
       }
     current = build()
+    placeInstances(current, placements)
     scene.add(current)
     segments.sort((a, b) => a.dist - b.dist)
     agents = []
     for (let pool of [people, traffic]) {
       const foot = pool === people
       const routes = segments.filter((o) =>
-        foot ? !o.bridge || o.special || id !== 0 : !o.special,
+        foot ? !o.bridge || o.special || id !== 0 : !o.special && o.w >= 5,
       )
+      const near = routes.filter((r) => r.dist < (foot ? 56 : 115))
+      const choices = near.length ? near : routes
       pool.forEach((obj, i) => {
         obj.visible = false
         if (!routes.length) return
-        const route = routes[i % Math.min(routes.length, 10)]
+        // Distribute walkers in both directions along the closest usable path.
+        // Avoid spending the whole pool on other streets beyond the viewing radius.
+        const lane = foot && i < 4 ? 0 : foot ? i - 3 : i
+        const route = choices[lane % Math.min(choices.length, 9)]
         const { len, center, w, special } = route,
-          sign = i % 4 < 2 ? 1 : -1
+          sign = !foot && route.bridge && id === 0 ? 1 : i % 4 < 2 ? 1 : -1
         let side = foot
-          ? (i % 2 ? 1 : -1) * (special ? 0.65 + rnd() * 1.55 : w * 0.5 + 0.83)
+          ? (i % 4 === 1 || i % 4 === 2 ? 1 : -1) *
+            (special && id === 0
+              ? 0.65 + rnd() * 1.55
+              : w < 5
+                ? 0.3 + rnd() * 0.55
+                : w * 0.5 + 0.83)
           : sign * w * 0.2
         const pos =
-          (len +
+          (len * 8 +
             center +
-            (i % 2 ? -1 : 1) * (8 + i * (foot ? 5.1 : 13.4) + rnd() * 8)) %
+            (i % 2 ? -1 : 1) * (7 + i * (foot ? 5.1 : 13.4) + rnd() * 5)) %
           len
         if (foot && land.blocked(...route.at(pos, side))) side *= -1
         agents.push({
@@ -215,12 +230,15 @@ export function street(scene, data, id, land) {
       }
       const [u, v] = route.at(a.pos, side)
       const dist = Math.hypot(u - x, v - z)
-      obj.visible = dist > (foot ? 1 : 2.6) && dist < (foot ? 85 : 156)
+      obj.visible =
+        dist > (foot ? 1 : 2.6) &&
+        dist < (foot ? 67 : 148) &&
+        !land.blocked(u, v)
       if (!obj.visible) continue
       obj.position.set(u, 0.01, v)
       obj.rotation.y = Math.atan2(-route.ux * a.sign, -route.uz * a.sign)
-      if (foot) obj.animate(t, t * speed * 4, 0.8)
+      if (foot) obj.animate(dt, speed)
     }
   }
-  return { build, animate }
+  return { build, animate, addShadows }
 }

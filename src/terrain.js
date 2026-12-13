@@ -1,3 +1,4 @@
+import { pavement } from './surface'
 import * as T from 'three'
 export function random(seed) {
   return () => {
@@ -88,6 +89,7 @@ function paint(data, c, x, z, span, map, night) {
     path(c, r)
     c.stroke()
   }
+  if (data.london && !map) draw(27, [72, -23, 324, -11.4], '#c4bdb3')
   if (!map) {
     for (const [w, r] of roads) if (w >= 5) draw(w + 4, r, '#dfd6c7')
     for (const [w, r] of roads) if (w >= 5) draw(w + 0.8, r, '#fef0da')
@@ -141,6 +143,7 @@ function paint(data, c, x, z, span, map, night) {
 }
 export function terrain(data, id, night) {
   data.ny = id === 0
+  data.london = id === 4
   const mini = canvas(2048),
     local = canvas(3072),
     size = 1024
@@ -152,45 +155,10 @@ export function terrain(data, id, night) {
   paint(data, distant, 0, 0, 4100, false, night)
   const farTexture = new T.CanvasTexture(distant.canvas)
   farTexture.colorSpace = T.SRGBColorSpace
-  const material = new T.MeshBasicMaterial({
-    map: texture,
-    color: night ? 0x8185b8 : id === 4 ? 0xced2da : 0xffe3d1,
-  })
-  const time = { value: 0 }
-  material.userData.time = time
-  material.onBeforeCompile = (s) => {
-    s.uniforms.motion = time
-    s.vertexShader =
-      'varying vec3 world;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nworld=(modelMatrix*vec4(position,1.)).xyz;',
-      )
-    s.fragmentShader =
-      'varying vec3 world; uniform float motion;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-   #include <map_fragment>
-   vec2 uvM=world.xz;
-   float grain=fract(sin(dot(floor(uvM*25.),vec2(.155,2.74)))*43758.54);
-   vec3 texel=texture2D(map,vMapUv).rgb;
-   if(texel.b > texel.r*2.5 && texel.b>texel.g){
-    float wave=sin(uvM.x*.95+motion+cos(uvM.y*2.)+grain*2.)+sin(uvM.y*5.+motion*1.7+grain*1.82+2.*sin(uvM.x*.21));
-    float glint=smoothstep(1.35,2.,wave);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.62,.58),glint*.26+.08);
-   }else{
-    float dist=distance(cameraPosition,world);
-    if(texel.r>.4&&texel.r<.92){
-     vec2 edge=abs(fract(uvM/1.8)-.5);
-     diffuseColor.rgb*=1.-.18*smoothstep(.487,.5,max(edge.x,edge.y))*(1.-smoothstep(7.,35.,dist));
-    }
-    diffuseColor.rgb*=.94+.12*grain;
-   }`,
-      )
-  }
+  const material = pavement(texture, id, night)
   const ground = new T.Mesh(new T.PlaneGeometry(size, size), material)
   ground.rotation.x = -Math.PI / 2
+  ground.receiveShadow = true
   const farGround = new T.Mesh(
     new T.PlaneGeometry(4100, 4100),
     new T.MeshBasicMaterial({ map: farTexture, color: material.color }),
@@ -264,146 +232,4 @@ export function terrain(data, id, night) {
     c.stroke()
   }
   return { ground, update, blocked, drawMap }
-}
-// Batch all façades and roofs into one mesh per district.
-export function cityBlocks(data, id, night) {
-  const rnd = random(1515 + id),
-    c = canvas(1024)
-  const labels = [
-    ['DELI', 'BROOKLYN', 'MARKET', 'COFFEE'],
-    ['TOKYO', 'RAMEN', 'CAFE', 'KARAOKE'],
-    ['CAFÉ', 'FLEURS', 'BISTRO', 'MAISON'],
-    ['OASIS', 'DUBAI', 'MALL', 'SOUK'],
-    ['THE PUB', 'BOOKS', 'TEA', 'HOTEL'],
-    ['KOPI', 'MARINA', 'FOOD', 'MART'],
-  ][id]
-  const palettes = [
-    ['#ad8067', '#978682', '#607485', '#455871'],
-    ['#817482', '#505c70', '#804b58', '#494675'],
-    ['#e6d4b8', '#daa986', '#f1d4a8', '#a09086'],
-    ['#dfc3a0', '#b29e89', '#7296a8', '#446376'],
-    ['#926558', '#967664', '#b39670', '#93867e'],
-    ['#bed7cb', '#b9a88f', '#436784', '#506289'],
-  ]
-  const walls = palettes[id]
-  // Four 256px strips, the bottom row contains storefronts.
-  for (let s = 0; s < 4; s++) {
-    const x = s * 256
-    c.fillStyle = walls[s]
-    c.fillRect(x, 0, 256, 1024)
-    for (let row = 0; row < 15; row++) {
-      const y = row * 64
-      c.fillStyle = '#24192d33'
-      c.fillRect(x, y, 256, 4)
-      for (let i = 0; i < 4; i++) {
-        const wide = id !== 2 && s > 1,
-          wx = x + i * 64 + (wide ? 2 : 12),
-          ww = wide ? 60 : 40
-        c.fillStyle = '#252031'
-        c.fillRect(wx, y + 7, ww, 49)
-        const lit = rnd() < (night ? 0.64 : 0.25)
-        const g = c.createLinearGradient(0, y + 9, 0, y + 54)
-        g.addColorStop(0, lit ? '#fff0ac' : night ? '#344778' : '#8196ad')
-        g.addColorStop(1, lit ? '#ea803e' : night ? '#151328' : '#26384a')
-        c.fillStyle = g
-        c.fillRect(wx + 2, y + 9, ww - 4, 44)
-        c.fillStyle = '#182132bb'
-        c.fillRect(wx + ww / 2, y + 7, 2, 48)
-        c.fillRect(wx, y + 19, ww, 2)
-        if (!wide) {
-          c.fillStyle = '#ffe0ba'
-          c.fillRect(wx - 3, y + 53, ww + 6, 3)
-        }
-      }
-    }
-    c.fillStyle = ['#31615d', '#a04737', '#3e4766', '#624050'][s]
-    c.fillRect(x, 960, 256, 64)
-    c.fillStyle = id === 1 ? '#ff83bb' : '#ffe095'
-    c.font = 'bold 15px sans-serif'
-    c.textAlign = 'center'
-    c.fillText(labels[s], x + 128, 976)
-    for (let j = 0; j < 6; j++) {
-      c.fillStyle = j === 3 ? '#51372a' : j % 2 ? '#ca8651' : '#ffd584'
-      c.fillRect(x + 5 + j * 42, 982, 36, 41)
-      c.fillStyle = '#302933'
-      c.fillRect(x + 5 + j * 42, 990, 36, 2)
-    }
-  }
-  const map = new T.CanvasTexture(c.canvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
-  const pos = [],
-    uv = [],
-    colors = []
-  function v(x, y, z, u, v, tint) {
-    pos.push(x, y, z)
-    uv.push(u, v)
-    colors.push(...tint)
-  }
-  const roofColor = night ? [0.12, 0.15, 0.24] : [0.65, 0.63, 0.57]
-  for (let [h, r] of data.b) {
-    let s = Math.floor(rnd() * 4)
-    if (h < 5) h = 5 + Math.floor(rnd() * (id === 0 ? 12 : 5)) * 3.4
-    if (h > 65) s = 2 + Math.floor(rnd() * 2)
-    if (id === 2 && h < 55) s = Math.floor(rnd() * 3)
-    const shade = 0.75 + rnd() * 0.38
-    const points = []
-    for (let j = 0; j < r.length; j += 2) {
-      const x = r[j],
-        z = r[j + 1],
-        dx = r[(j + 2) % r.length] - x,
-        dz = r[(j + 3) % r.length] - z,
-        len = Math.hypot(dx, dz)
-      points.push(new T.Vector2(x, z))
-      const nx = Math.ceil(len / 16),
-        ny = Math.ceil(h / 60)
-      const light = (0.7 + (0.28 * (dx + dz)) / (len || 1)) * shade
-      const col = night
-        ? [light * 0.5, light * 0.54, light * 0.86]
-        : [light * 1.17, light, light * 0.94]
-      for (let a = 0; a < nx; a++)
-        for (let b = 0; b < ny; b++) {
-          const x0 = x + (dx * a) / nx,
-            x1 = x + (dx * (a + 1)) / nx,
-            z0 = z + (dz * a) / nx,
-            z1 = z + (dz * (a + 1)) / nx,
-            y0 = (h * b) / ny,
-            y1 = (h * (b + 1)) / ny
-          const u0 = s * 0.25 + 0.001,
-            u1 = u0 + Math.max(1, Math.round(len / nx / 4)) * 0.062 - 0.001,
-            v0 = b === 0 ? 0.001 : 0.063,
-            v1 = Math.min(
-              0.999,
-              v0 + Math.max(1, Math.round(h / ny / 3.65)) * 0.062,
-            )
-          for (const [p, q] of [
-            [0, 0],
-            [1, 0],
-            [0, 1],
-            [0, 1],
-            [1, 0],
-            [1, 1],
-          ])
-            v(
-              p ? x1 : x0,
-              q ? y1 : y0,
-              p ? z1 : z0,
-              p ? u1 : u0,
-              q ? v1 : v0,
-              col,
-            )
-        }
-    }
-    for (const tri of T.ShapeUtils.triangulateShape(points, []))
-      for (const idx of tri)
-        v(points[idx].x, h, points[idx].y, 0.004, 0.998, roofColor)
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  return new T.Mesh(
-    geo,
-    new T.MeshBasicMaterial({ vertexColors: true, map, side: T.DoubleSide }),
-  )
 }

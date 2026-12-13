@@ -2,6 +2,14 @@
 
 A relaxed, single-player 3D city walk for WebGL 2 browsers. Choose a city and a traveler, then start exploring. No API key or sign-in is required.
 
+[Play Roamlight](https://roamlight.vercel.app/)
+
+## In-game screenshots
+
+| [Brooklyn Bridge](./docs/brooklyn-bridge.jpg) | [Broadway](./docs/broadway.jpg) | [Tokyo Tower](./docs/tokyo.jpg) |
+| --- | --- | --- |
+| ![Brooklyn Bridge walkway at sunset](./docs/brooklyn-bridge.jpg) | ![Storefronts and pedestrians on Broadway](./docs/broadway.jpg) | ![Tokyo at night](./docs/tokyo.jpg) |
+
 ## Play
 
 | Action                    | Desktop            | Touch                |
@@ -34,7 +42,20 @@ The app uses Three.js, Vite, Manrope and Lucide. The client loads one compressed
 | London    | Westminster     | Piccadilly Circus and Victoria Street |
 | Singapore | Marina Bay      | Raffles Place and The Esplanade       |
 
-Each map spans approximately 4 × 4 km including waterways. This is a stylized prototype. The menu uses illustrated scenery. Street geometry and footprints come from map data, while façades, unspecified heights, vegetation, lights, characters and traffic are generated. Landmarks are handcrafted approximations. Elevation, stacked roads, bridges and collisions are simplified. There are no building interiors or live weather. Graphics performance varies by device.
+Each map spans approximately 4 × 4 km including waterways. The menu uses illustrated scenery. During play the renderer uses animated skeletal models, environment lighting, textured façades and real-time reflections. Street geometry and footprints come from map data. Heights missing from the source are estimated. Exterior materials, storefronts, pedestrian routes and traffic are representative of each district. Landmarks are handcrafted approximations. Elevation, stacked roads, bridges and collisions are simplified. There are no building interiors or live weather. Graphics performance varies by device.
+
+## Graphics
+
+**Auto** adjusts resolution under sustained load and reuses reflection frames when the camera is steady. **High** uses full detail, up to 2× pixel density, shadow maps, and per-frame reflections in waterfront and rainy scenes. **Low** disables real-time reflections and shadow maps and reduces resolution. Select a preset under Settings.
+
+The GLTF loader uses Meshopt and Basis Universal from Three.js to decode the local models and KTX2 materials. Files are fetched from the same deployment as the application and reused across destinations.
+
+## Visual asset credits
+
+- [Tevy](https://tevy.dev/models) provided the CC0 glTF assets in [public/models](./public/models). The final digit of each basename identifies the level of detail. The travelers use [Casual Walker](https://tevy.dev/models/casual-walker), [Hiker](https://tevy.dev/models/hiker) and [Dog Walker](https://tevy.dev/models/dog-walker). The game also uses the hiking backpack, street lamp, bench, fire hydrant, plane tree, cherry tree, hatchback, SUV, taxi and bus.
+- [ambientCG](https://ambientcg.com/) provided the CC0 textures for asphalt, concrete, paving stones, planks, grass and office walls. The filenames in [public/surfaces](./public/surfaces) retain the material identifiers.
+- [Poly Haven](https://polyhaven.com/hdris/skies) provided the CC0 Pure Sky panoramas from Belfast Sunset, Qwantani Moonrise, Kloppenheim 06, Qwantani Sunset, Kloofendal Overcast and Qwantani Dusk 2, tone-mapped to WebP.
+- The home illustrations and the residential and storefront texture sheets were generated for this project.
 
 ## Map credits and data
 

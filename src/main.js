@@ -28,7 +28,7 @@ import {
   Footprints,
 } from 'lucide'
 import { people, portraits } from './actors'
-import { createWalk } from './world'
+import { prepare, createWalk } from './world'
 import { audio } from './sound'
 const icons = {
   settings: Settings,
@@ -200,7 +200,7 @@ dialog.onclick = (e) => {
     close()
 }
 click('#close', close)
-click('#character', () => {
+click('#character', async () => {
   modal(
     'Choose a character',
     `<div class="options">${people.map(([name], i) => `<button aria-pressed="${prefs.avatar === i}"><canvas width="260" height="320"></canvas>${name}</button>`).join('')}</div><button class="primary">Confirm</button>`,
@@ -221,9 +221,10 @@ click('#character', () => {
     close()
   })
   try {
-    portraits(all('.options canvas'))
-  } catch {
-    unavailable()
+    await portraits(all('.options canvas'))
+  } catch (err) {
+    console.error(err)
+    if (dialog.open && panel.querySelector('.options')) unavailable()
   }
 })
 function view() {
@@ -384,7 +385,12 @@ async function start() {
   try {
     if (!$('#view').getContext('webgl2', { antialias: true, alpha: false }))
       return unavailable()
-    const res = await fetch('/maps/' + id + '.bin')
+    const [res] = await Promise.all([
+      fetch('/maps/' + id + '.bin'),
+      prepare(id, (n) => {
+        button.textContent = 'Loading ' + n + '%'
+      }),
+    ])
     if (!res.ok) throw Error('Map did not load')
     const data = await new Response(
       res.body.pipeThrough(new DecompressionStream('gzip')),
