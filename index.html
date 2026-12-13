@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#11141c" />
+    <title>Roamlight — City walks</title>
+    <link rel="icon" href="/sun.svg" />
+    <link rel="preload" as="image" href="/art/0.webp" />
+  </head>
+  <body>
+    <main id="home">
+      <div id="scenery"><img src="/art/0.webp" alt="" /></div>
+      <header>
+        <div class="brand"><img src="/sun.svg" alt="" />ROAMLIGHT</div>
+        <div class="tools">
+          <button class="round audio" aria-label="Turn on sound"></button>
+          <button
+            class="round settings"
+            aria-label="Settings"
+            data-icon="settings"
+          ></button>
+          <button
+            class="round fullscreen"
+            aria-label="Full screen"
+            data-icon="expand"
+          ></button>
+        </div>
+      </header>
+      <section id="hero">
+        <div id="details">
+          <div class="eyebrow country">
+            <i data-icon="pin"></i><span id="country"></span>
+          </div>
+          <h1></h1>
+          <div id="atmosphere">
+            <i data-icon="time"></i><span id="time"></span
+            ><span class="dot"></span><i id="weather"></i
+            ><span id="mood"></span>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="start">
+            <i data-icon="play"></i>Start exploring
+          </button>
+          <button class="glass" id="character">
+            <i data-icon="user"></i>Character
+          </button>
+        </div>
+      </section>
+      <section id="picker" aria-label="Destinations">
+        <div class="picker-head">
+          <h2 class="eyebrow"><i data-icon="globe"></i>Choose city</h2>
+          <hr />
+          <button
+            class="round"
+            id="prev"
+            aria-label="Previous city"
+            data-icon="left"
+          ></button>
+          <button
+            class="round"
+            id="next"
+            aria-label="Next city"
+            data-icon="right"
+          ></button>
+        </div>
+        <div id="cities"></div>
+      </section>
+    </main>
+    <div id="game" hidden>
+      <canvas id="view"></canvas>
+      <div id="hud" hidden>
+        <div class="gamebar">
+          <button
+            class="round"
+            id="pause"
+            aria-label="Pause"
+            data-icon="pause"
+          ></button>
+          <div id="location"><b></b><small></small></div>
+          <div class="tools">
+            <button class="round audio" aria-label="Turn on sound"></button
+            ><button id="viewMode" class="glass"></button
+            ><button
+              class="round settings"
+              aria-label="Settings"
+              data-icon="settings"
+            ></button>
+          </div>
+        </div>
+        <button id="map" aria-label="Open map">
+          <canvas width="300" height="300"></canvas>
+        </button>
+        <div id="tips">
+          <kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Drag</kbd> Look
+          <kbd>V</kbd> View <kbd>M</kbd> Map <kbd>Esc</kbd> Pause
+        </div>
+        <div class="mobile" id="joystick"><span></span></div>
+        <button
+          class="mobile round"
+          id="run"
+          aria-label="Toggle run"
+          data-icon="run"
+        ></button>
+      </div>
+      <button
+        class="round"
+        id="unhide"
+        aria-label="Exit Zen mode"
+        data-icon="eye"
+        hidden
+      ></button>
+      <div class="credit">
+        <a href="https://openfreemap.org" target="_blank" rel="noopener"
+          >OpenFreeMap</a
+        >
+        ·
+        <a href="https://openmaptiles.org" target="_blank" rel="noopener"
+          >© OpenMapTiles</a
+        >
+        ·
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener"
+          >© OpenStreetMap contributors</a
+        >
+      </div>
+    </div>
+    <div id="intro" hidden>
+      <div class="eyebrow" id="introText"></div>
+      <button class="glass" id="skip">
+        Skip intro <i data-icon="skip"></i>
+      </button>
+    </div>
+    <dialog>
+      <div id="modal"></div>
+      <button
+        class="round"
+        id="close"
+        data-icon="close"
+        aria-label="Close"
+      ></button>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
