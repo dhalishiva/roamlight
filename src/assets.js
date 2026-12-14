@@ -6,9 +6,9 @@ import transcoder from 'three/addons/libs/basis/basis_transcoder.js?url'
 import wasm from 'three/addons/libs/basis/basis_transcoder.wasm?url'
 
 export const people = [
-  ['Leo', 'casual-walker0'],
-  ['Mia', 'hiker0'],
-  ['Kai', 'dog-walker0'],
+  ['Leo', 'leo'],
+  ['Mia', 'mia'],
+  ['Kai', 'kai'],
 ]
 export const skies = [
   'belfast_sunset',
@@ -67,6 +67,7 @@ async function model(name) {
       o.castShadow = true
       o.receiveShadow = true
       mat.userData.cached = true
+      if (mat.map) mat.map.userData.cached = true
       o.geometry.userData.cached = true
       if (o.isSkinnedMesh) {
         o.geometry.computeBoundingSphere()

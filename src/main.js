@@ -175,12 +175,19 @@ document.onfullscreenchange = () => {
     ? 'Exit full screen'
     : 'Full screen'
 }
+let preview
+function endPreview() {
+  preview?.abort()
+  preview = null
+}
 function modal(title, html) {
+  endPreview()
   walk?.pause(true)
   panel.innerHTML = `<h2>${title}</h2>` + html
   if (!dialog.open) dialog.showModal()
 }
 function close() {
+  endPreview()
   dialog.close()
   walk?.pause(false)
 }
@@ -203,7 +210,7 @@ click('#close', close)
 click('#character', async () => {
   modal(
     'Choose a character',
-    `<div class="options">${people.map(([name], i) => `<button aria-pressed="${prefs.avatar === i}"><canvas width="260" height="320"></canvas>${name}</button>`).join('')}</div><button class="primary">Confirm</button>`,
+    `<div class="gaits" role="group" aria-label="Animation preview"><button aria-pressed="true">Portrait</button><button aria-pressed="false">Walk</button><button aria-pressed="false">Run</button></div><div class="options">${people.map(([name], i) => `<button aria-pressed="${prefs.avatar === i}"><canvas width="260" height="320"></canvas>${name}</button>`).join('')}</div><button class="primary">Confirm</button>`,
   )
   let choice = prefs.avatar
   all('.options button').forEach(
@@ -221,7 +228,8 @@ click('#character', async () => {
     close()
   })
   try {
-    await portraits(all('.options canvas'))
+    preview = new AbortController()
+    await portraits(panel, preview.signal)
   } catch (err) {
     console.error(err)
     if (dialog.open && panel.querySelector('.options')) unavailable()

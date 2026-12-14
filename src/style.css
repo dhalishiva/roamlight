@@ -378,6 +378,25 @@ input[type='checkbox'] {
   width: 22px;
   height: 22px;
 }
+.gaits {
+  display: flex;
+  padding: 4px;
+  border-radius: 14px;
+  background: #090d1780;
+  margin-bottom: 22px;
+}
+.gaits button {
+  flex: 1;
+  border-radius: 10px;
+  height: 34px;
+  font-size: 14px;
+  color: #d4d7df;
+  font-weight: 650;
+}
+.gaits button[aria-pressed='true'] {
+  background: #ffffff1a;
+  color: var(--gold);
+}
 .options {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

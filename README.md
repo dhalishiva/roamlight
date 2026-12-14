@@ -2,7 +2,7 @@
 
 A relaxed, single-player 3D city walk for WebGL 2 browsers. Choose a city and a traveler, then start exploring. No API key or sign-in is required.
 
-[Play Roamlight](https://roamlight.vercel.app/)
+[Play Roamlight](https://roamlight.vercel.app/) · [Watch all three travelers walk and run](./public/movement.mp4)
 
 ## In-game screenshots
 
@@ -23,11 +23,15 @@ A relaxed, single-player 3D city walk for WebGL 2 browsers. Choose a city and a 
 | Pause or change city      | Escape             | Pause button         |
 | Toggle Zen mode           | H                  | Exit with eye button |
 
+Choose **Portrait**, **Walk** or **Run** in the character picker to compare the three travelers. Walking tops out at 1.82 m/s and running at 7 m/s. First-person hands follow the same shoulder, elbow, wrist and finger poses as the full character. Footstep sounds follow foot contact as the player travels.
+
 Each location has a skippable six-second camera intro. Settings store the traveler, default camera, sensitivity, intro preference and graphics quality locally. Sound starts muted. Use the speaker button for music, ambient noise and footsteps.
 
 ## Development
 
 Use Node 22.12+ or 24 and run `npm ci`, then `npm run dev`. Run `npm run build` and `npm run preview` to check the production build. Vercel can use its Vite preset with output directory `dist`.
+
+Run `node --test` to check the shipped rigs, stride timing and hand motion. The animation code in [src/gait.js](./src/gait.js) blends distinct walk and sprint cycles. The game uses the distance the player actually moves to advance each stride. The first-person camera renders the traveler's forearms and hands in a separate pass.
 
 The app uses Three.js, Vite, Manrope and Lucide. The client loads one compressed district at a time and builds the nearby geometry locally. Map files use the browser's DecompressionStream API.
 
@@ -52,7 +56,8 @@ The GLTF loader uses Meshopt and Basis Universal from Three.js to decode the loc
 
 ## Visual asset credits
 
-- [Tevy](https://tevy.dev/models) provided the CC0 glTF assets in [public/models](./public/models). The final digit of each basename identifies the level of detail. The travelers use [Casual Walker](https://tevy.dev/models/casual-walker), [Hiker](https://tevy.dev/models/hiker) and [Dog Walker](https://tevy.dev/models/dog-walker). The game also uses the hiking backpack, street lamp, bench, fire hydrant, plane tree, cherry tree, hatchback, SUV, taxi and bus.
+- The three travelers are custom-rigged versions of Mint's CC0 [Man in Denim Jacket](https://mint.gg/free-3d-models/man-in-denim-jacket), [Woman in Casual Clothes](https://mint.gg/free-3d-models/woman-in-casual-clothes) and [Man in Winter Jacket](https://mint.gg/free-3d-models/man-in-winter-jacket). Each model has a new skeleton, sleeve seams and skin weights for Roamlight. The movement preview uses these models and the in-game animation code.
+- [Tevy](https://tevy.dev/models) provided the CC0 hiking backpack, street lamp, bench, fire hydrant, plane tree, cherry tree, hatchback, SUV, taxi and bus.
 - [ambientCG](https://ambientcg.com/) provided the CC0 textures for asphalt, concrete, paving stones, planks, grass and office walls. The filenames in [public/surfaces](./public/surfaces) retain the material identifiers.
 - [Poly Haven](https://polyhaven.com/hdris/skies) provided the CC0 Pure Sky panoramas from Belfast Sunset, Qwantani Moonrise, Kloppenheim 06, Qwantani Sunset, Kloofendal Overcast and Qwantani Dusk 2, tone-mapped to WebP.
 - The home illustrations and the residential and storefront texture sheets were generated for this project.

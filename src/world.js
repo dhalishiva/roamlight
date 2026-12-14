@@ -1,3 +1,5 @@
+import { firstPerson } from './firstPerson'
+import { WALK_SPEED, RUN_SPEED } from './gait.js'
 import { cityBlocks } from './facades'
 import { lighting, reflections } from './lighting'
 import { loadWorld } from './assets'
@@ -33,6 +35,7 @@ export function createWalk(data, id, prefs, finish, audio) {
   const land = terrain(data, id, night),
     streets = street(scene, data, id, land),
     hero = actor(prefs.avatar)
+  let hands
   const shade = canvas(64),
     grad = shade.createRadialGradient(32, 32, 1, 32, 32, 32)
   grad.addColorStop(0, '#181123aa')
@@ -79,7 +82,7 @@ export function createWalk(data, id, prefs, finish, audio) {
     z,
     yaw,
     pitch,
-    phase = 0,
+    pace = 0,
     t = 0,
     jump = 0,
     vy = 0,
@@ -159,7 +162,7 @@ export function createWalk(data, id, prefs, finish, audio) {
       pitch = 0
     }
     refresh()
-    jump = vy = 0
+    pace = jump = vy = 0
     lastMap = -1
     return true
   }
@@ -193,6 +196,7 @@ export function createWalk(data, id, prefs, finish, audio) {
     thumb = $('#joystick span')
   function stop() {
     keys.clear()
+    pace = 0
     drag = null
     stickId = null
     stick.x = stick.y = 0
@@ -264,22 +268,28 @@ export function createWalk(data, id, prefs, finish, audio) {
   function step(dt) {
     const f = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') + stick.y,
       r = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + stick.x
-    const speed = run || down('ShiftLeft', 'ShiftRight') ? 4.6 : 1.82,
-      mag = Math.hypot(f, r),
-      delta = (dt * speed) / Math.max(1, mag)
+    const mag = Math.min(Math.hypot(f, r), 1)
+    const target =
+      (run || down('ShiftLeft', 'ShiftRight') ? RUN_SPEED : WALK_SPEED) * mag
+    // Accelerate over a few frames. Input release stops at once, even on a ledge.
+    pace = mag > 0.01 ? T.MathUtils.damp(pace, target, 17, dt) : 0
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw)
-    const dx = (f * sin + r * cos) * delta,
-      dz = (r * sin - f * cos) * delta
-    if (mag > 0.01) {
-      if (!land.blocked(x + dx + Math.sign(dx) * 0.28, z)) x += dx
-      if (!land.blocked(x, z + dz + Math.sign(dz) * 0.28)) z += dz
+    const beforeX = x,
+      beforeZ = z
+    if (pace > 0) {
+      // Sample the path in short steps at high speed and low frame rates.
+      const n = Math.ceil((pace * dt) / 0.18) || 1
+      const delta = (pace * dt) / (n * Math.hypot(f, r))
+      const dx = (f * sin + r * cos) * delta,
+        dz = (r * sin - f * cos) * delta
+      for (let i = 0; i < n; i++) {
+        if (!land.blocked(x + dx + Math.sign(dx) * 0.28, z)) x += dx
+        if (!land.blocked(x, z + dz + Math.sign(dz) * 0.28)) z += dz
+      }
       refresh()
-      const old = phase
-      phase += dt * (speed > 3 ? 10.56 : 7.38) * Math.min(1, mag)
-      if (!jump && Math.floor(phase / Math.PI) !== Math.floor(old / Math.PI))
-        audio.step()
     }
+    const speed = dt > 0 ? Math.hypot(x - beforeX, z - beforeZ) / dt : 0
     vy -= dt * 11
     jump = Math.max(0, jump + vy * dt)
     if (!jump) vy = 0
@@ -289,7 +299,7 @@ export function createWalk(data, id, prefs, finish, audio) {
     const change = nextYaw - hero.rotation.y
     hero.rotation.y +=
       Math.atan2(Math.sin(change), Math.cos(change)) * (1 - Math.exp(-16 * dt))
-    hero.animate(dt, Math.min(1, mag) * speed)
+    if (hero.animate(dt, speed, jump) && !jump && speed > 0.14) audio.step()
     shadow.position.set(x, 0.026, z)
     streets.animate(t, dt, x, z)
     if (t - lastMap > 0.14) {
@@ -299,7 +309,7 @@ export function createWalk(data, id, prefs, finish, audio) {
       drawMap($('#map canvas'), false)
       lastMap = t
     }
-    let back = prefs.first ? 0 : 4.75
+    let back = prefs.first ? 0 : 4.13
     if (back) {
       for (let i = 0.2; i <= back; i += 0.25)
         if (land.blocked(x - sin * i, z + cos * i)) {
@@ -310,7 +320,7 @@ export function createWalk(data, id, prefs, finish, audio) {
     }
     const k = 1 - fly,
       cinema = 1 - Math.pow(1 - k, 2)
-    const h = prefs.first ? 1.64 : 1.54 + back * 0.158
+    const h = prefs.first ? hero.eyeHeight : 1.47 + back * 0.169
     const distance = back * Math.cos(pitch) + cinema * 66
     camera.position.set(
       x - sin * distance + cos * 50 * k * k,
@@ -330,6 +340,10 @@ export function createWalk(data, id, prefs, finish, audio) {
       prefs.quality === 'Auto',
     )
     renderer.render(scene, camera)
+    if (prefs.first && fly >= 1) {
+      hands ??= firstPerson(hero, scene, night)
+      hands.draw(renderer, camera.aspect, pitch)
+    }
   }
   function loop(now) {
     frame = requestAnimationFrame(loop)
@@ -370,6 +384,7 @@ export function createWalk(data, id, prefs, finish, audio) {
     destroy() {
       cancelAnimationFrame(frame)
       controller.abort()
+      hands?.dispose()
       mirror.dispose()
       sky.dispose()
       disposeTree(scene)
